@@ -1,27 +1,30 @@
-import { ArrowDownToLine, ArrowLeft, ArrowRight, Building2, Check, ChevronDown, FileSearch, MapPin, Search, ShieldCheck, Sparkles, X } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowRight, Building2, ChevronDown, FileSearch, MapPin, Search, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { companies, companyStatuses, indianStates, type CompanyRecord, type CompanyStatus } from "@/data/companies";
 import { searchCompanies } from "@/lib/companySearch";
 
 const PAGE_SIZE = 12;
-const EXAMPLES = ["Aarohi Bioenrgy", "Kaveri Agro Products", companies[0].companyNumber];
+const EXAMPLES = ["Bluepeak Infra India Limted", "Everline Foods Pvt Ltd", companies[0].companyNumber];
+const EXAMPLE_LABELS = ["Bluepeak typo", "A former name", "CIN example"];
 
 function escapeCsv(value: string | null | undefined): string {
   const text = value ?? "";
   return `"${text.replace(/"/g, '""')}"`;
 }
 
+function formatCapital(value: number): string {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
+}
+
 function downloadCsv(records: CompanyRecord[]) {
   const columns: Array<[string, keyof CompanyRecord]> = [
-    ["Company number", "companyNumber"],
-    ["Company name", "name"],
-    ["Previous name", "previousName"],
-    ["Entity type", "entityType"],
-    ["Status", "status"],
-    ["Registered city", "city"],
-    ["State / UT", "state"],
-    ["Sector", "sector"],
-    ["Incorporation date", "incorporated"],
+    ["company_number", "companyNumber"],
+    ["name", "name"],
+    ["old_name", "previousName"],
+    ["state", "state"],
+    ["incorporated", "incorporated"],
+    ["status", "status"],
+    ["paid_up_capital_inr", "paidUpCapitalInr"],
   ];
   const rows = [columns.map(([label]) => escapeCsv(label)).join(",")];
   for (const record of records) {
@@ -31,7 +34,7 @@ function downloadCsv(records: CompanyRecord[]) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "filesure-fictional-company-sample.csv";
+  link.download = "companies.csv";
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -40,7 +43,8 @@ function downloadCsv(records: CompanyRecord[]) {
 
 function statusClass(status: CompanyStatus): string {
   if (status === "Active") return "status status-active";
-  if (status === "Struck off") return "status status-inactive";
+  if (status === "Strike Off") return "status status-inactive";
+  if (status === "Amalgamated") return "status status-amalgamated";
   return "status status-review";
 }
 
@@ -52,15 +56,15 @@ function ResultCard({ company }: { company: CompanyRecord }) {
           <h3>{company.name}</h3>
           <span className={statusClass(company.status)}><span className="status-dot" />{company.status}</span>
         </div>
-        <div className="company-number"><span className="meta-label">{company.entityType === "LLP" ? "LLPIN" : "CIN"}</span><span className="mono">{company.companyNumber}</span></div>
+        <div className="company-number"><span className="meta-label">{company.companyNumber.toUpperCase().includes("LLP") ? "LLPIN" : "CIN"}</span><span className="mono">{company.companyNumber}</span></div>
         {company.previousName && <div className="previous-name"><span>Formerly</span> {company.previousName}</div>}
       </div>
       <div className="result-meta">
-        <div className="location-line"><MapPin size={15} strokeWidth={1.8} aria-hidden="true" /><span>{company.city}, {company.state}</span></div>
-        <div className="meta-detail"><span>Sector</span><strong>{company.sector}</strong></div>
-        <div className="meta-detail"><span>Incorporated</span><strong>{new Date(`${company.incorporated}T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}</strong></div>
+        <div className="location-line"><MapPin size={15} strokeWidth={1.8} aria-hidden="true" /><span>{company.state}</span></div>
+        <div className="meta-detail"><span>Entity type</span><strong>{company.entityType}</strong></div>
+        <div className="meta-detail"><span>Incorporated</span><strong>{new Date(`${company.incorporated}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</strong></div>
+        <div className="meta-detail capital-detail"><span>Paid-up capital</span><strong>{formatCapital(company.paidUpCapitalInr)}</strong></div>
       </div>
-      <div className="result-check" aria-label="Sample record"><Check size={15} aria-hidden="true" /></div>
     </article>
   );
 }
@@ -119,13 +123,13 @@ export default function Home() {
       <main id="top" className="main-content">
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero-copy">
-            <div className="eyebrow"><span className="eyebrow-line" />INDIAN COMPANY &amp; LLP RECORDS</div>
+            <div className="eyebrow"><span className="eyebrow-line" />INDIAN COMPANY RECORDS</div>
             <h1 id="hero-title">Find the company<br /><em>behind the name.</em></h1>
-            <p>Search names, former names or company numbers—even if you don’t have the spelling quite right.</p>
+            <p>Search company names, former names or CINs—even if you don’t have the spelling quite right.</p>
           </div>
-          <aside className="sample-stamp" aria-label="Dataset summary">
+          <aside className="dataset-stamp" aria-label="Dataset summary">
             <div className="stamp-icon"><Building2 size={20} strokeWidth={1.7} /></div>
-            <div className="stamp-copy"><strong>One search. <span>600 records.</span></strong><small>Fictional sample data · 36 states &amp; UTs</small></div>
+            <div className="stamp-copy"><strong>One search. <span>{companies.length} records.</span></strong><small>User-provided CSV · {indianStates.length} states</small></div>
             <div className="stamp-spark"><Sparkles size={16} /></div>
           </aside>
         </section>
@@ -141,7 +145,7 @@ export default function Home() {
                 value={query}
                 maxLength={120}
                 autoComplete="off"
-                placeholder="Company name, old name, CIN or LLPIN"
+                placeholder="Company name, former name or CIN"
                 onChange={(event) => changeQuery(event.currentTarget.value)}
                 aria-describedby="search-guidance search-count"
               />
@@ -151,7 +155,7 @@ export default function Home() {
           </div>
           <div className="search-footer">
             <p id="search-guidance">Try a former name or a few characters from a company number.</p>
-            <div className="examples"><span>Try:</span>{EXAMPLES.map((example, index) => <button type="button" key={example} onClick={() => setExample(example)}>{index === 0 ? "Aarohi Bioenrgy" : index === 1 ? "Kaveri Agro Products" : "CIN example"}</button>)}</div>
+            <div className="examples"><span>Try:</span>{EXAMPLES.map((example, index) => <button type="button" key={example} onClick={() => setExample(example)}>{EXAMPLE_LABELS[index]}</button>)}</div>
           </div>
           {wasTruncated && <p className="input-notice" role="status">Search is limited to the first 120 characters.</p>}
         </section>
@@ -162,7 +166,7 @@ export default function Home() {
               <div className="section-kicker">THE REGISTRY INDEX</div>
               <h2 id="records-heading">Company records</h2>
             </div>
-            <button className="export-button" type="button" onClick={() => downloadCsv(companies)}><ArrowDownToLine size={17} />Download CSV <span>600</span></button>
+            <button className="export-button" type="button" onClick={() => downloadCsv(companies)}><ArrowDownToLine size={17} />Download CSV <span>{companies.length}</span></button>
           </div>
 
           <div className="filters-row">
@@ -172,7 +176,7 @@ export default function Home() {
               <label className="select-wrap"><span className="sr-only">Filter by status</span><span className="select-status-dot" /><select value={statusFilter} onChange={(event) => { setStatusFilter(event.currentTarget.value); setPage(1); }}><option value="all">Any status</option>{companyStatuses.map((status) => <option key={status} value={status}>{status}</option>)}</select><ChevronDown size={14} aria-hidden="true" /></label>
               {hasFilters && <button className="reset-button" type="button" onClick={resetSearch}>Clear all</button>}
             </div>
-            <div className="result-count" id="search-count"><strong>{filtered.length.toLocaleString("en-IN")}</strong> {filtered.length === 1 ? "record" : "records"}{hasQuery ? " found" : " in sample"}</div>
+            <div className="result-count" id="search-count"><strong>{filtered.length.toLocaleString("en-IN")}</strong> {filtered.length === 1 ? "record" : "records"}{hasQuery ? " found" : " in dataset"}</div>
           </div>
 
           {visible.length > 0 ? (
@@ -182,10 +186,10 @@ export default function Home() {
           ) : (
             <div className="empty-state" role="status">
               <div className="empty-icon"><FileSearch size={25} strokeWidth={1.5} /></div>
-              <h3>{hasQuery ? "No close matches this time" : "No records in these filters"}</h3>
-              <p>{hasQuery ? "Check the spelling, try a shorter part of the name, or search by a former name or company number." : "Try another state or status, or clear your filters to see the full sample."}</p>
+              <h3>{hasFilters ? (hasQuery ? "No matches with these filters" : "No records in these filters") : "No close matches this time"}</h3>
+              <p>{hasFilters ? "Try another state or status, clear the filters, or adjust your search." : "Check the spelling, try a shorter part of the name, or search by a former name or company number."}</p>
               <div className="empty-actions">{hasQuery && <button type="button" className="suggestion-chip" onClick={() => changeQuery(query.split(" ").slice(0, 2).join(" "))}>Try a shorter search <ArrowRight size={14} /></button>}<button type="button" className="text-action" onClick={resetSearch}>Clear search and filters</button></div>
-              <div className="empty-examples"><span>Or try</span>{EXAMPLES.slice(0, 2).map((example, index) => <button type="button" key={example} onClick={() => setExample(example)}>{index === 0 ? "Aarohi Bioenrgy" : "Kaveri Agro Products"}</button>)}</div>
+              <div className="empty-examples"><span>Or try</span>{EXAMPLES.slice(0, 2).map((example, index) => <button type="button" key={example} onClick={() => setExample(example)}>{index === 0 ? "Bluepeak typo" : "Former name"}</button>)}</div>
             </div>
           )}
 
@@ -201,7 +205,7 @@ export default function Home() {
 
         <footer id="data-note" className="site-footer">
           <div className="footer-rule" />
-          <div className="footer-content"><span><strong>About the data</strong> Every company in this demo is fictional. Names and identification numbers are generated for search testing and are not official records.</span><span className="footer-mark">FILESURE <i>·</i> COMPANY SEARCH DEMO</span></div>
+          <div className="footer-content"><span><strong>About the data</strong> This list comes from the CSV supplied for this project and has not been independently verified. Check official MCA records before relying on it.</span><span className="footer-mark">FILESURE <i>·</i> COMPANY SEARCH</span></div>
         </footer>
       </main>
     </div>
